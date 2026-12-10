@@ -153,6 +153,20 @@ static unsigned slices_of(unsigned t)
     return n <= 64u ? n : 0;
 }
 
+/* SLCE's dial: the stock knob, its position SLCE over its own range (NOTE at the left, the last slice at
+ * the right), not over 0..127 (build 38); the range is the active track's (0x80000000) slices. */
+typedef void (*sl_widget_t)(int, int, int, int, int, int, int);
+void sl_slce_widget(int a, int b, int c, int value, int e, int f, int g)
+{
+    if (value > 0) {
+        unsigned n = slices_of(U8(0x80000000u) & 7u), max = n ? 2u * n - 1u : 127u, v = (unsigned)value;
+        if (v > max)
+            v = max;
+        value = (int)((v * 127u + max / 2u) / max);
+    }
+    ((sl_widget_t)0x400479b4u)(a, b, c, value, e, f, g);
+}
+
 /* SLICE's page: FLEX's descriptor, three knobs renamed, the rest hidden; SLCE's range the slices */
 uint32_t sl_mc_page(const volatile uint8_t *type_ptr)
 {
@@ -175,7 +189,7 @@ uint32_t sl_mc_page(const volatile uint8_t *type_ptr)
         put32(d + 0x132 + 4 * 5, 0);
         put32(d + 0x162 + 4 * 5, 0);                                /* MODE: the plain stepper (RTIM's is a time's) */
         put32(d + 0x102 + 4 * 1, (uint32_t)(uintptr_t)sl_slce_fmt);   /* SLCE: NOTE, then the slices */
-        put32(d + 0x132 + 4 * 1, 0);
+        put32(d + 0x132 + 4 * 1, (uint32_t)(uintptr_t)sl_slce_widget);   /* SLCE: its dial over the slices */
         /* drawn knobs (PARAM_PAGES.md 3b; p0..p7 at P+0x18e, p8..p11 at P+0x18a, low nibble first):
          * PTCH SLCE - RATE GLID MODE; page 2 empty (MODE plays LOOP's part). No links on page 1. */
         put32(d + 0x1c6, 0x00111011u);
